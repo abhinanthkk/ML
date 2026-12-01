@@ -6,7 +6,7 @@ Notebook-based assignments for my Machine Learning course.
 | :---: | :--- | :--- |
 | 2 | Multiclass Sentiment Analysis with Deep Learning & KerasTuner | [`Assignment_2/`](Assignment_2/) |
 | 3 | English → French Neural Machine Translation (4-layer Transformer from scratch) | [`Assignment_3/`](Assignment_3/) |
-| 4 | Tool-Calling Chat Agent with Gemini | [`Assignment_4/`](Assignment_4/) |
+| 4 | Tool-Calling Chat Agent with NVIDIA Nemotron | [`Assignment_4/`](Assignment_4/) |
 
 ## 📂 Assignment 2
 
@@ -22,6 +22,6 @@ English → French neural machine translation using a randomly initialized 4-lay
 
 ## 📂 Assignment 4
 
-A command-line chat agent on Google's Gemini API that calls local Python tools (time, calculator, notes) on its own through function calling.
+A command-line chat agent on NVIDIA's Nemotron model that calls local Python tools (time, calculator, notes) on its own, using a hand-written tool-calling loop.
 
 → See [`Assignment_4/README.md`](Assignment_4/README.md) for the tools, how it works, and how to run it.
