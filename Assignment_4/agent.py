@@ -1,5 +1,6 @@
 import os
 import json
+import inspect
 from datetime import datetime
 import httpx
 
@@ -36,22 +37,13 @@ def show_notes() -> str:
 
 
 FUNCS = {f.__name__: f for f in [get_time, calculate, add_note, show_notes]}
-ARGS = {"calculate": "expr", "add_note": "text"}  # the one string arg each takes, if any
-TOOLS = [
-    {
-        "type": "function",
-        "function": {
-            "name": name,
-            "description": f.__doc__,
-            "parameters": {
-                "type": "object",
-                "properties": {ARGS[name]: {"type": "string"}} if name in ARGS else {},
-                "required": [ARGS[name]] if name in ARGS else [],
-            },
-        },
-    }
-    for name, f in FUNCS.items()
-]
+TOOLS = []
+for name, f in FUNCS.items():
+    params = list(inspect.signature(f).parameters)  # every tool takes only string args
+    TOOLS.append({"type": "function", "function": {
+        "name": name, "description": f.__doc__,
+        "parameters": {"type": "object", "properties": {p: {"type": "string"} for p in params}, "required": params},
+    }})
 
 messages = [{"role": "system", "content": "You're a helpful assistant. Keep replies short."}]
 
