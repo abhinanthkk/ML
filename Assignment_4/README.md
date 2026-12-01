@@ -43,17 +43,22 @@ export GEMINI_API_KEY="your-key"
 python agent.py
 ```
 
-### Example
+### Example Output
 
 ```
+Agent ready (type 'exit' to quit)
+
 You: what's 25 * 4 + 10?
-Bot: 110
+Bot: The answer is 110.
 
 You: remind me to submit assignment 4
-Bot: Saved!
+Bot: I've added "submit assignment 4" to your notes.
 
 You: show my notes
-Bot: submit assignment 4
+Bot: Here is your note:
+- submit assignment 4
+
+You: exit
 ```
 
 ---
