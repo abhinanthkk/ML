@@ -2,6 +2,8 @@
 
 A small command-line chat agent built on Google's Gemini API (`gemini-3.5-flash`). The model decides on its own when to call local Python functions (tools), and the `google-genai` SDK runs them automatically and feeds the results back into the conversation.
 
+> 💻 **Terminal only:** the agent runs in the command line. You type messages and read replies in the terminal; there is no web page or app interface.
+
 ---
 
 ## 📁 Assignment Structure
@@ -43,22 +45,17 @@ export GEMINI_API_KEY="your-key"
 python agent.py
 ```
 
-### Example Output
+### Example
 
 ```
-Agent ready (type 'exit' to quit)
-
 You: what's 25 * 4 + 10?
-Bot: The answer is 110.
+Bot: 110
 
 You: remind me to submit assignment 4
-Bot: I've added "submit assignment 4" to your notes.
+Bot: Saved!
 
 You: show my notes
-Bot: Here is your note:
-- submit assignment 4
-
-You: exit
+Bot: submit assignment 4
 ```
 
 ---
