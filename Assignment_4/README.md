@@ -1,4 +1,4 @@
-# 🤖 Tool-Calling Chat Agent with NVIDIA Nemotron
+# 🖥️ Nemotron Desktop Operator
 
 A command-line chat agent that runs on NVIDIA's hosted `nvidia/nemotron-3.5-lightning-30b-a3b` model. The model decides on its own when to call local Python functions (tools); the agent runs them and sends the results back to the model until it has a final answer. The tool-calling loop is written by hand using the OpenAI Python client against NVIDIA's OpenAI-compatible endpoint, with no agent framework.
 
