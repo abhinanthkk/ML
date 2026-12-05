@@ -1,6 +1,7 @@
 import os
 import re
 import json
+import platform
 import shutil
 import subprocess
 import urllib.request
@@ -31,6 +32,8 @@ client = OpenAI(
 )
 MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
 HOME = os.path.expanduser("~")
+OS_NAME = {"Darwin": "macOS"}.get(platform.system(), platform.system())
+SHELL = "cmd.exe" if os.name == "nt" else "/bin/sh"  # what subprocess uses with shell=True
 
 
 def ask(question):
@@ -91,7 +94,7 @@ def move_file(src: str, dest: str) -> str:
 
 
 def run_command(command: str) -> str:
-    """Runs a Linux shell command and returns the output. The user must approve it."""
+    """Runs a shell command and returns the output. The user must approve it."""
     print(f"  → wants to run: {command}")
     if not ask("allow?"):
         return "user said no"
@@ -145,7 +148,8 @@ tools = [
 messages = [{
     "role": "system",
     "content": (
-        f"You are a work agent running on the user's Ubuntu laptop. Home folder: {HOME}. "
+        f"You are a work agent running on the user's {OS_NAME} computer. Home folder: {HOME}. "
+        f"Shell commands run in {SHELL}, so only use commands that work there. "
         "Actually finish the task using your tools; don't just explain how. "
         "Look before you act (list or read first), work step by step, "
         "and at the end give a short summary of what you did."

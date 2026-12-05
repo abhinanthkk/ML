@@ -33,7 +33,7 @@ Each tool is a plain Python function. A small `tool()` helper turns it into the 
 ## ⚙️ How It Works
 
 1. **API key:** read from the `NVIDIA_API_KEY` environment variable, or from a `.env` file next to the script. If neither is found, the agent stops with a message explaining how to set it.
-2. **Conversation:** kept in a `messages` list that starts with a system instruction telling the model to actually finish tasks with its tools, look before it acts, and end with a short summary.
+2. **Conversation:** kept in a `messages` list that starts with a system instruction telling the model which OS it is on and which shell runs commands, to actually finish tasks with its tools, look before it acts, and end with a short summary.
 3. **Each task** is added to the list and sent to NVIDIA's API (`integrate.api.nvidia.com/v1`) with the tool schemas, using the `openai` client (`temperature=0.2`, up to 2,048 tokens per reply).
 4. **Tool calls:** if the reply asks for tools, the agent runs each one and sends the result back as a `tool` message. Errors (a bad path, unknown tool, or bad arguments) are sent back as text instead of crashing, so the model can try something else.
 5. **Final answer:** when a reply has no tool calls, its text is printed. A single task can use at most 40 model turns, after which the agent replies `stopped: too many steps`.
@@ -118,12 +118,12 @@ You: exit
 | :--- | :---: | :---: | :---: |
 | File tools (`list_files`, `read_file`, `write_file`, `move_file`) | ✅ | ✅ | ✅ |
 | `read_webpage` | ✅ | ✅ | ✅ |
-| `run_command` | ✅ | ✅ mostly | ⚠️ limited |
+| `run_command` | ✅ | ✅ | ✅ |
 
-The agent was written for **Ubuntu**: the system instruction tells the model it is on an Ubuntu laptop, and `run_command` asks for Linux shell commands.
+At start-up the agent detects your OS (`platform.system()`) and tells the model which one it is on and which shell runs its commands, so the model writes commands that work there:
 
-- **macOS:** commands run with `/bin/sh`, and most Linux commands (`ls`, `mv`, `rm`, `grep`, …) work the same.
-- **Windows:** commands run in **Command Prompt (`cmd.exe`)**, so Linux commands such as `ls` or `rm` fail. The model sees the error and can try again, but tasks that need `run_command` may not finish. Everything else works normally.
+- **Linux / macOS:** commands run with `/bin/sh` (for example `ls`, `df -h`, `grep`).
+- **Windows:** commands run in **Command Prompt (`cmd.exe`)** (for example `dir`, `copy`, `del`). PowerShell-only commands need to be wrapped as `powershell -Command "..."`.
 
 ---
 
