@@ -6,7 +6,7 @@ Notebook-based assignments for my Machine Learning course.
 | :---: | :--- | :--- |
 | 2 | Multiclass Sentiment Analysis with Deep Learning & KerasTuner | [`Assignment_2/`](Assignment_2/) |
 | 3 | English → French Neural Machine Translation (4-layer Transformer from scratch) | [`Assignment_3/`](Assignment_3/) |
-| 4 | Otto — Local Desktop Agent | [`Assignment_4/`](Assignment_4/) |
+| 4 | Local Desktop Agent | [`Assignment_4/`](Assignment_4/) |
 
 ## 📂 Assignment 2
 
