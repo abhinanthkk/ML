@@ -1,6 +1,6 @@
 # 🤖 Tool-Calling Chat Agent with NVIDIA Nemotron
 
-A small command-line chat agent that uses NVIDIA's hosted `nemotron-3.5-lightning-30b-a3b` model. The model decides on its own when to call local Python functions (tools); the agent runs them and sends the results back to the model until it has a final answer. The tool-calling loop is written by hand with plain HTTP requests, with no agent framework.
+A command-line chat agent that runs on NVIDIA's hosted `nvidia/nemotron-3.5-lightning-30b-a3b` model. The model decides on its own when to call local Python functions (tools); the agent runs them and sends the results back to the model until it has a final answer. The tool-calling loop is written by hand using the OpenAI Python client against NVIDIA's OpenAI-compatible endpoint, with no agent framework.
 
 > 💻 **Terminal only:** the agent runs in the command line. You type messages and read replies in the terminal; there is no web page or app interface.
 
@@ -10,7 +10,7 @@ A small command-line chat agent that uses NVIDIA's hosted `nemotron-3.5-lightnin
 
 | Path | Description |
 | :--- | :--- |
-| `agent.py` | The agent: tool definitions, tool schemas, the tool-calling loop, and the input loop |
+| `nvidia_agent.py` | The agent: tool definitions, tool schemas, the tool-calling loop, and the input loop |
 | `README.md` | This report |
 
 ---
@@ -19,31 +19,41 @@ A small command-line chat agent that uses NVIDIA's hosted `nemotron-3.5-lightnin
 
 | Tool | What it does |
 | :--- | :--- |
-| `get_time()` | Returns the current date and time |
-| `calculate(expr)` | Evaluates a basic math expression such as `25 * 4 + 10` |
-| `add_note(text)` | Appends a note or to-do item to `notes.txt` |
-| `show_notes()` | Returns all saved notes |
+| `list_files(folder)` | Lists files and folders in a directory, with sizes |
+| `read_file(path)` | Reads a text file (first 20,000 characters) |
+| `write_file(path, content)` | Creates or overwrites a file, asking before overwriting |
+| `move_file(src, dest)` | Moves or renames a file or folder, creating folders as needed |
+| `run_command(command)` | Runs a Linux shell command after the user approves it |
+| `read_webpage(url)` | Downloads a web page and returns its readable text |
 
-Each tool is a plain Python function. Its JSON schema (`TOOLS`) is built from the function's **name and docstring**, so the model knows what each tool does and which argument it takes.
+Each tool is a plain Python function. Its JSON schema is built from the function's **name, docstring, and parameters**, so the model knows what each tool does and which arguments it takes.
 
 ---
 
 ## ⚙️ How It Works
 
-1. The conversation is kept in a `messages` list that starts with a short system instruction.
-2. Each user message is added to the list and sent to NVIDIA's OpenAI-compatible chat completions API (`integrate.api.nvidia.com`) together with the tool schemas, using `httpx`.
-3. If the reply contains `tool_calls`, the agent runs each requested function, adds the result to `messages` as a `tool` message, and asks the model again.
+1. The conversation is kept in a `messages` list that starts with a short system instruction describing the machine and the expected working style.
+2. Each user message is added to the list and sent to NVIDIA's OpenAI-compatible chat completions API (`integrate.api.nvidia.com`) together with the tool schemas, using the `openai` Python client.
+3. If the reply contains `tool_calls`, the agent runs each requested function (asking for approval where needed), adds the result to `messages` as a `tool` message, and asks the model again.
 4. When the reply has no tool calls, its text is printed as the answer.
-5. Type `exit` to quit.
+5. Type `exit` to quit. A single task can use at most 40 model turns.
 
 ---
 
 ## 🚀 Running It
 
 ```bash
-pip install httpx
+python -m venv venv
+source venv/bin/activate
+pip install openai
 export NVIDIA_API_KEY="your-key"
-python agent.py
+python nvidia_agent.py
+```
+
+You can also put the key in a `.env` file next to the script (it is gitignored):
+
+```
+NVIDIA_API_KEY=nvapi-...
 ```
 
 Get an API key from [build.nvidia.com](https://build.nvidia.com/).
@@ -51,18 +61,16 @@ Get an API key from [build.nvidia.com](https://build.nvidia.com/).
 ### Example Output
 
 ```
-Agent ready (type 'exit' to quit)
+Work agent ready. Give it a task (or 'exit').
 
-You: what's 25 * 4 + 10?
-Bot: The result is **110**.
+You: how big is my Downloads folder?
+  → looking in /home/you/Downloads
+Agent: Your Downloads folder contains 3 files: ...
 
-You: remind me to submit assignment 4
-Bot: Note saved: "Submit assignment 4".
-
-You: show my notes
-Bot: Here are your notes:
-
-- Submit assignment 4
+You: delete the oldest one
+  → wants to run: rm ~/Downloads/old.pdf
+  ⚠ allow? (y/n): y
+Agent: Done — I removed old.pdf.
 
 You: exit
 ```
@@ -71,5 +79,5 @@ You: exit
 
 ## ⚠️ Notes
 
-- `calculate` uses `eval` with builtins disabled. That is not a real sandbox, so the agent is meant for local, personal use only.
-- `notes.txt` is created in the directory you run the script from.
+- `write_file` asks before overwriting an existing file, and `run_command` asks before running any shell command. The agent needs a real terminal because it reads keyboard input.
+- `run_command` runs commands with `shell=True`, and `move_file` can move anything the user can access. The agent is meant for local, personal use only.
