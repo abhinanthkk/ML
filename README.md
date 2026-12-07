@@ -22,6 +22,6 @@ English → French neural machine translation using a randomly initialized 4-lay
 
 ## 📂 Assignment 4
 
-A command-line chat agent on NVIDIA's Nemotron model that can browse and edit local files, run shell commands, and read web pages on its own (with approval), using a hand-written tool-calling loop.
+A single-file command-line desktop agent built with Pydantic AI that can browse and edit local files, run shell commands (with approval), and read web pages on its own.
 
 → See [`Assignment_4/README.md`](Assignment_4/README.md) for the tools, how it works, and how to run it.

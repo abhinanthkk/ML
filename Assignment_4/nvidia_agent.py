@@ -1,11 +1,33 @@
+"""Local Desktop Agent: a single-file command-line agent built with Pydantic AI.
+
+The agent can inspect and edit local files, run shell commands after approval,
+and read web pages. Pydantic AI owns the tool-calling loop; this file only
+defines the tools, the model configuration, and the terminal UI.
+"""
+
 import os
-import re
-import json
+
+# Keep the CLI output clean; set the variable before importing Pydantic AI.
+os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
+
 import platform
+import re
 import shutil
 import subprocess
 import urllib.request
-from openai import OpenAI
+
+from pydantic_ai import Agent
+from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.providers.openai import OpenAIProvider
+from pydantic_ai.usage import UsageLimits
+
+MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
+BASE_URL = "https://integrate.api.nvidia.com/v1"
+HOME = os.path.expanduser("~")
+OS_NAME = {"Darwin": "macOS"}.get(platform.system(), platform.system())
+SHELL = "cmd.exe" if os.name == "nt" else "/bin/sh"
+MAX_REQUESTS = 40
+
 
 def load_api_key() -> str:
     """Reads NVIDIA_API_KEY from the environment, falling back to a local .env file."""
@@ -26,20 +48,27 @@ def load_api_key() -> str:
     )
 
 
-client = OpenAI(
-    base_url="https://integrate.api.nvidia.com/v1",
-    api_key=load_api_key(),
-)
-MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
-HOME = os.path.expanduser("~")
-OS_NAME = {"Darwin": "macOS"}.get(platform.system(), platform.system())
-SHELL = "cmd.exe" if os.name == "nt" else "/bin/sh"  # what subprocess uses with shell=True
-
-
-def ask(question):
+def ask(question: str) -> bool:
     return input(f"  ⚠ {question} (y/n): ").strip().lower() == "y"
 
 
+agent = Agent(
+    OpenAIChatModel(
+        MODEL,
+        provider=OpenAIProvider(base_url=BASE_URL, api_key=load_api_key()),
+    ),
+    system_prompt=(
+        f"You are a work agent running on the user's {OS_NAME} computer. Home folder: {HOME}. "
+        f"Shell commands run in {SHELL}, so only use commands that work there. "
+        "Actually finish the task using your tools; don't just explain how. "
+        "Look before you act (list or read first), work step by step, "
+        "and at the end give a short summary of what you did."
+    ),
+    max_concurrency=1,
+)
+
+
+@agent.tool_plain
 def list_files(folder: str) -> str:
     """Lists files and folders inside a directory, with sizes. Use ~ for home."""
     folder = os.path.expanduser(folder)
@@ -57,6 +86,7 @@ def list_files(folder: str) -> str:
         return f"error: {e}"
 
 
+@agent.tool_plain
 def read_file(path: str) -> str:
     """Reads a text file and returns its content."""
     path = os.path.expanduser(path)
@@ -68,6 +98,7 @@ def read_file(path: str) -> str:
         return f"error: {e}"
 
 
+@agent.tool_plain(sequential=True)
 def write_file(path: str, content: str) -> str:
     """Creates or overwrites a file with the given content."""
     path = os.path.expanduser(path)
@@ -80,6 +111,7 @@ def write_file(path: str, content: str) -> str:
     return "done"
 
 
+@agent.tool_plain(sequential=True)
 def move_file(src: str, dest: str) -> str:
     """Moves or renames a file or folder. Creates the destination folder if needed."""
     src, dest = os.path.expanduser(src), os.path.expanduser(dest)
@@ -93,6 +125,7 @@ def move_file(src: str, dest: str) -> str:
         return f"error: {e}"
 
 
+@agent.tool_plain(sequential=True)
 def run_command(command: str) -> str:
     """Runs a shell command and returns the output. The user must approve it."""
     print(f"  → wants to run: {command}")
@@ -106,6 +139,7 @@ def run_command(command: str) -> str:
         return f"error: {e}"
 
 
+@agent.tool_plain
 def read_webpage(url: str) -> str:
     """Downloads a web page and returns its readable text."""
     print(f"  → opening {url}")
@@ -119,71 +153,23 @@ def read_webpage(url: str) -> str:
         return f"error: {e}"
 
 
-def tool(fn, **params):
-    """Turns a python function into the tool format the API expects."""
-    return {
-        "type": "function",
-        "function": {
-            "name": fn.__name__,
-            "description": fn.__doc__,
-            "parameters": {
-                "type": "object",
-                "properties": {p: {"type": "string", "description": d} for p, d in params.items()},
-                "required": list(params),
-            },
-        },
-    }
-
-
-functions = {f.__name__: f for f in [list_files, read_file, write_file, move_file, run_command, read_webpage]}
-tools = [
-    tool(list_files, folder="folder path, e.g. ~/Downloads"),
-    tool(read_file, path="file path"),
-    tool(write_file, path="file path", content="full text to write"),
-    tool(move_file, src="current path", dest="new path (end with / for a folder)"),
-    tool(run_command, command="shell command to run"),
-    tool(read_webpage, url="full web address"),
-]
-
-messages = [{
-    "role": "system",
-    "content": (
-        f"You are a work agent running on the user's {OS_NAME} computer. Home folder: {HOME}. "
-        f"Shell commands run in {SHELL}, so only use commands that work there. "
-        "Actually finish the task using your tools; don't just explain how. "
-        "Look before you act (list or read first), work step by step, "
-        "and at the end give a short summary of what you did."
-    ),
-}]
-
-
-def run(task):
-    messages.append({"role": "user", "content": task})
-    for _ in range(40):
-        res = client.chat.completions.create(
-            model=MODEL, messages=messages, tools=tools, max_tokens=2048, temperature=0.2
+def main() -> None:
+    history = []
+    print(f"Local Desktop Agent ready on {OS_NAME} (type 'exit' to quit)\n")
+    while True:
+        task = input("You: ").strip()
+        if task.lower() == "exit":
+            break
+        if not task:
+            continue
+        result = agent.run_sync(
+            task,
+            message_history=history,
+            usage_limits=UsageLimits(request_limit=MAX_REQUESTS),
         )
-        msg = res.choices[0].message
-        messages.append(msg.model_dump(exclude_none=True))
-
-        if not msg.tool_calls:
-            return msg.content
-
-        for call in msg.tool_calls:
-            fn = functions.get(call.function.name)
-            try:
-                args = json.loads(call.function.arguments or "{}")
-                result = fn(**args) if fn else "unknown tool"
-            except Exception as e:
-                result = f"error: {e}"
-            messages.append({"role": "tool", "tool_call_id": call.id, "content": str(result)})
-    return "stopped: too many steps"
+        history = result.all_messages()
+        print("\nAgent:", result.output, "\n")
 
 
-print("Work agent ready. Give it a task (or 'exit').\n")
-while True:
-    task = input("You: ").strip()
-    if task.lower() == "exit":
-        break
-    if task:
-        print("\nAgent:", run(task), "\n")
+if __name__ == "__main__":
+    main()
