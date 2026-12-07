@@ -19,16 +19,15 @@ It uses NVIDIA's hosted `nvidia/nemotron-3.5-lightning-30b-a3b` model through th
 
 ## ✅ Why Pydantic AI
 
-I chose Pydantic AI because it fits a small, single-file desktop agent without turning the project into a framework demo:
+Pydantic AI brings several concrete benefits to this project:
 
-- **It keeps the project to one file.** Tools are normal Python functions with a decorator; there is no graph, no pipeline definition, and no separate agent/server module.
-- **Tools are typed.** Function arguments are declared with Python type hints, and Pydantic AI validates them before calling the tool. That catches malformed tool calls from the model early.
-- **It removes the hand-written loop.** The message loop, tool-call parsing, schema generation, and sending results back to the model are handled by `agent.run_sync()`. The remaining code is just the actual desktop actions.
-- **It works with OpenAI-compatible APIs.** `OpenAIChatModel` plus `OpenAIProvider` points at NVIDIA's endpoint, so the agent is not tied to a proprietary SDK and the model can be swapped with a config change.
-- **Safety stays explicit.** The approval checks in `write_file` and `run_command` are still plain Python, so the user-facing behaviour is easy to read and audit. Pydantic AI also supports tool approval hooks if the project later needs them.
-- **It is easy to test and extend.** Each tool is a standalone function, so tools can be tested without calling a model, and new tools are a few lines each.
-
-The trade-off is one extra dependency (`pydantic-ai-slim`) and a small amount of framework abstraction. For this project that is a good trade: the agent stays a single readable file while the repetitive loop code disappears.
+- **Typed tool contracts.** Function arguments are declared with Python type hints, and Pydantic AI validates them before calling the tool. Malformed tool calls are caught early instead of reaching file or shell operations.
+- **Schemas stay in sync with the code.** The model-facing JSON schema is generated from each function's signature and docstring, so there is no separate schema dictionary to update when a tool or parameter changes.
+- **A reliable loop without custom plumbing.** Tool-call parsing, result messages, request limits, and the final answer are handled by `agent.run_sync()`. Fewer moving parts means fewer bugs in the part of the agent that is not the actual desktop actions.
+- **Provider flexibility.** `OpenAIChatModel` and `OpenAIProvider` work with any OpenAI-compatible endpoint, so the model or provider can change without rewriting the tools.
+- **Safer side effects.** The tools that write, move, or run commands are marked `sequential=True`, so they act as barriers and their approval prompts never overlap. The agent also supports tool approval hooks if it later grows a GUI or web interface.
+- **Testable tools.** Each tool is a normal Python function, so it can be tested directly without calling a model, and a failing tool is easy to isolate from the model loop.
+- **Appropriate scope.** It provides the tool-calling loop and validation this agent needs without imposing a graph, a multi-agent runtime, or a larger application architecture.
 
 ---
 
